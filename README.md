@@ -1,16 +1,20 @@
-# Bicycle Route Planner (Phase II)
+# Bicycle Route Planner (Phase III)
 
-This is the Phase II implementation of the web-based bicycle route planner for the programming project at the University of Stuttgart (FMI).
+This is the Phase III implementation of the web-based bicycle route planner for the programming project at the University of Stuttgart (FMI).
 
 ## Overview
 
-A lightweight Java backend serves route calculations based on distance and elevation. The frontend interacts with the user via a Leaflet map, allowing for start/destination selection and route optimization preferences.
+A fast Java backend serves route calculations based on distance and elevation. Phase III introduces ALT (A* + Landmarks + Triangle inequality) for high-performance routing. The frontend interacts with the user via a Leaflet map, allowing for start/destination selection, route optimization, and algorithm selection.
 
 ## Features
 
-- **Route Calculation**: 1-to-1 Dijkstra algorithm for optimal pathfinding.
+- **High-Performance Routing**:
+  - **ALT**: ~4-7x speedup using landmarks and triangle inequality.
+  - **A***: ~3x speedup using Euclidean distance heuristic.
+  - **Dijkstra**: Classic optimal pathfinding.
 - **Custom Optimization**: Slider to balance between shortest distance and minimum elevation gain.
 - **Interactive Map**: Click-to-set markers using Leaflet.js with FMI tile servers.
+- **Algorithm Selection**: real-time switching between Dijkstra, A*, and ALT.
 - **Elevation Awareness**: Handles SRTM data to calculate height profiles.
 - **Zero-Dependency**: Built with standard Java libraries (no Spring/Spark) and vanilla JavaScript.
 

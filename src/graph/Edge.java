@@ -9,10 +9,10 @@ package graph;
  * - Absolute elevation change in centi
  */
 
-public class Edge { 
+public class Edge {
     private final int targetNodeId;
     private final int distance;
-    private final int elevationGain; 
+    private final int elevationGain;
 
     public Edge(int targetNodeId, int distance, int elevationGain) {
         this.targetNodeId = targetNodeId;
@@ -41,13 +41,13 @@ public class Edge {
      * @return Weighted cost in centimeters
      */
 
-    public int getCost(double weight) {
-        return (int) Math.round(weight * distance + (1.0 - weight) * elevationGain);
+    public long getCost(double weight) {
+        return Math.round(weight * distance + (1.0 - weight) * elevationGain);
     }
 
     @Override
     public String toString() {
-        return String.format("Edge[target=%d, dist=%dcm, elevGain=%dcm]", 
-                           targetNodeId, distance, elevationGain);
+        return String.format("Edge[target=%d, dist=%dcm, elevGain=%dcm]",
+                targetNodeId, distance, elevationGain);
     }
 }

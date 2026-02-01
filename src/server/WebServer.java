@@ -24,38 +24,38 @@ import routing.RouteService;
  * Serves static files and provides REST API for routing
  */
 public class WebServer {
-    
+
     private final Graph graph;
     private final NodeFinder nodeFinder;
     private final RouteService routeService;
     private final int port;
-    
+
     public WebServer(Graph graph, int port) {
         this.graph = graph;
         this.nodeFinder = new NodeFinder(graph);
         this.routeService = new RouteService(graph);
         this.port = port;
     }
-    
+
     /**
-     * Starts the HTTP server
+     * Starts the server
      */
     public void start() throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
-        
+
         server.createContext("/nearest", new NearestHandler());
         server.createContext("/route", new RouteHandler());
         server.createContext("/bounds", new BoundsHandler());
-        
+
         server.createContext("/", new StaticFileHandler());
-        
+
         server.setExecutor(null);
         server.start();
-        
+
         System.out.println("Server started on http://localhost:" + port);
         System.out.println("Open http://localhost:" + port + " in your browser");
     }
-    
+
     /**
      * Handler for /nearest endpoint
      * GET /nearest?lat=xx.xxxx&lon=yy.yyyy
@@ -67,31 +67,30 @@ public class WebServer {
                 sendResponse(exchange, 405, "Method Not Allowed");
                 return;
             }
-            
+
             try {
                 Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
-                
+
                 double lat = Double.parseDouble(params.get("lat"));
                 double lon = Double.parseDouble(params.get("lon"));
-                
+
                 int nodeId = nodeFinder.findNearestNode(lat, lon);
-                
+
                 String json = String.format(
-                    "{\"nodeId\":%d,\"lat\":%.7f,\"lon\":%.7f}",
-                    nodeId,
-                    graph.getNode(nodeId).getLatitude(),
-                    graph.getNode(nodeId).getLongitude()
-                );
-                
+                        "{\"nodeId\":%d,\"lat\":%.7f,\"lon\":%.7f}",
+                        nodeId,
+                        graph.getNode(nodeId).getLatitude(),
+                        graph.getNode(nodeId).getLongitude());
+
                 sendResponse(exchange, 200, json, "application/json");
-                
+
             } catch (Exception e) {
                 e.printStackTrace();
                 sendResponse(exchange, 400, "{\"error\":\"Invalid parameters\"}");
             }
         }
     }
-    
+
     /**
      * Handler for /route endpoint
      * GET /route?from=xxxxxxx&to=yyyyyyy&slider=0.xx
@@ -103,25 +102,26 @@ public class WebServer {
                 sendResponse(exchange, 405, "Method Not Allowed");
                 return;
             }
-            
+
             try {
                 Map<String, String> params = parseQueryParams(exchange.getRequestURI().getQuery());
-                
+
                 int from = Integer.parseInt(params.get("from"));
                 int to = Integer.parseInt(params.get("to"));
                 double slider = Double.parseDouble(params.get("slider"));
-                
-                String json = routeService.computeRoute(from, to, slider);
-                
+                String algorithm = params.getOrDefault("algorithm", "dijkstra");
+
+                String json = routeService.computeRoute(from, to, slider, algorithm);
+
                 sendResponse(exchange, 200, json, "application/json");
-                
+
             } catch (Exception e) {
                 e.printStackTrace();
                 sendResponse(exchange, 400, "{\"error\":\"" + e.getMessage() + "\"}");
             }
         }
     }
-    
+
     /**
      * Handler for /bounds endpoint
      * GET /bounds
@@ -134,41 +134,44 @@ public class WebServer {
                 sendResponse(exchange, 405, "Method Not Allowed");
                 return;
             }
-            
+
             try {
                 double minLat = Double.MAX_VALUE;
                 double maxLat = -Double.MAX_VALUE;
                 double minLon = Double.MAX_VALUE;
                 double maxLon = -Double.MAX_VALUE;
-                
+
                 Node[] nodes = graph.getNodes();
                 for (Node node : nodes) {
                     double lat = node.getLatitude();
                     double lon = node.getLongitude();
-                    
-                    if (lat < minLat) minLat = lat;
-                    if (lat > maxLat) maxLat = lat;
-                    if (lon < minLon) minLon = lon;
-                    if (lon > maxLon) maxLon = lon;
+
+                    if (lat < minLat)
+                        minLat = lat;
+                    if (lat > maxLat)
+                        maxLat = lat;
+                    if (lon < minLon)
+                        minLon = lon;
+                    if (lon > maxLon)
+                        maxLon = lon;
                 }
-                
+
                 double centerLat = (minLat + maxLat) / 2.0;
                 double centerLon = (minLon + maxLon) / 2.0;
-                
+
                 String json = String.format(
-                    "{\"minLat\":%.7f,\"maxLat\":%.7f,\"minLon\":%.7f,\"maxLon\":%.7f,\"centerLat\":%.7f,\"centerLon\":%.7f}",
-                    minLat, maxLat, minLon, maxLon, centerLat, centerLon
-                );
-                
+                        "{\"minLat\":%.7f,\"maxLat\":%.7f,\"minLon\":%.7f,\"maxLon\":%.7f,\"centerLat\":%.7f,\"centerLon\":%.7f}",
+                        minLat, maxLat, minLon, maxLon, centerLat, centerLon);
+
                 sendResponse(exchange, 200, json, "application/json");
-                
+
             } catch (Exception e) {
                 e.printStackTrace();
                 sendResponse(exchange, 400, "{\"error\":\"" + e.getMessage() + "\"}");
             }
         }
     }
-    
+
     /**
      * Handler for static files
      */
@@ -176,54 +179,58 @@ public class WebServer {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
             String path = exchange.getRequestURI().getPath();
-            
+
             if ("/".equals(path)) {
                 path = "/index.html";
             }
-            
+
             if (path.contains("..") || path.contains("//")) {
                 sendResponse(exchange, 403, "Forbidden");
                 return;
             }
-            
+
             File webDir = new File("web").getCanonicalFile();
             File file = new File(webDir, path).getCanonicalFile();
-            
+
             if (!file.getCanonicalPath().startsWith(webDir.getCanonicalPath())) {
                 sendResponse(exchange, 403, "Forbidden");
                 return;
             }
-            
+
             if (!file.exists() || !file.isFile()) {
                 sendResponse(exchange, 404, "Not Found");
                 return;
             }
-            
+
             byte[] content = Files.readAllBytes(file.toPath());
             String contentType = getContentType(path);
-            
+
             exchange.getResponseHeaders().set("Content-Type", contentType);
             exchange.sendResponseHeaders(200, content.length);
             OutputStream os = exchange.getResponseBody();
             os.write(content);
             os.close();
         }
-        
+
         private String getContentType(String path) {
-            if (path.endsWith(".html")) return "text/html";
-            if (path.endsWith(".js")) return "application/javascript";
-            if (path.endsWith(".css")) return "text/css";
+            if (path.endsWith(".html"))
+                return "text/html";
+            if (path.endsWith(".js"))
+                return "application/javascript";
+            if (path.endsWith(".css"))
+                return "text/css";
             return "application/octet-stream";
         }
     }
-    
+
     /**
      * Parses query parameters from URL
      */
     private Map<String, String> parseQueryParams(String query) {
         Map<String, String> params = new HashMap<>();
-        if (query == null) return params;
-        
+        if (query == null)
+            return params;
+
         for (String param : query.split("&")) {
             String[] pair = param.split("=");
             if (pair.length == 2) {
@@ -232,15 +239,16 @@ public class WebServer {
         }
         return params;
     }
-    
+
     /**
      * Sends HTTP response
      */
     private void sendResponse(HttpExchange exchange, int statusCode, String response) throws IOException {
         sendResponse(exchange, statusCode, response, "text/plain");
     }
-    
-    private void sendResponse(HttpExchange exchange, int statusCode, String response, String contentType) throws IOException {
+
+    private void sendResponse(HttpExchange exchange, int statusCode, String response, String contentType)
+            throws IOException {
         exchange.getResponseHeaders().set("Content-Type", contentType + "; charset=UTF-8");
         byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(statusCode, bytes.length);
@@ -248,16 +256,15 @@ public class WebServer {
         os.write(bytes);
         os.close();
     }
-    
+
     /**
      * Main entry point
      */
     public static void main(String[] args) {
         try {
-            // Parse command line arguments
             String graphPath = null;
             int port = 8080;
-            
+
             for (int i = 0; i < args.length; i++) {
                 if ("--graph".equals(args[i]) && i + 1 < args.length) {
                     graphPath = args[++i];
@@ -265,61 +272,59 @@ public class WebServer {
                     port = Integer.parseInt(args[++i]);
                 }
             }
-            
+
             if (graphPath == null) {
                 System.out.print("Enter path to graph file (.fmi): ");
                 Scanner scanner = new Scanner(System.in);
                 graphPath = scanner.nextLine().trim();
                 scanner.close();
             }
-            
+
             File graphFile = new File(graphPath);
             if (!graphFile.exists()) {
                 System.err.println("Error: Graph file not found: " + graphPath);
                 System.exit(1);
             }
-            
+
             System.out.println("Loading graph from: " + graphPath);
-            
-            GraphReader reader = new GraphReader();
-            Graph graph = reader.readGraph(graphPath);
-            
+
+            Graph graph = GraphReader.readGraph(graphPath);
+
             System.out.println("Graph loaded: " + graph);
-            
+
             File srtmDir = new File(graphFile.getParent(), "srtm");
             if (srtmDir.exists() && srtmDir.isDirectory()) {
                 System.out.println("Loading elevation data from: " + srtmDir.getAbsolutePath());
                 ElevationReader elevationReader = new ElevationReader(srtmDir.getAbsolutePath());
-                
+
                 int totalNodes = graph.getNodeCount();
                 System.out.println("Computing elevations for " + totalNodes + " nodes...");
-                
+
                 long elevStart = System.currentTimeMillis();
                 for (int i = 0; i < totalNodes; i++) {
                     Node node = graph.getNode(i);
                     int elevation = elevationReader.getElevationCm(
-                        node.getLatitude(),
-                        node.getLongitude()
-                    );
+                            node.getLatitude(),
+                            node.getLongitude());
                     node.setElevation(elevation);
-                    
+
                     if (i > 0 && i % 100000 == 0) {
                         System.out.println("  Progress: " + i + "/" + totalNodes + " nodes");
                     }
                 }
-                
+
                 long elevEnd = System.currentTimeMillis();
                 System.out.println("Elevation data loaded in " + (elevEnd - elevStart) + "ms");
-                
+
                 GraphReader.updateEdgeElevations(graph);
                 System.out.println("Edge elevations updated");
             } else {
                 System.out.println("Warning: SRTM directory not found, elevation data not loaded");
             }
-            
+
             WebServer server = new WebServer(graph, port);
             server.start();
-            
+
         } catch (Exception e) {
             System.err.println("Error starting server: " + e.getMessage());
             e.printStackTrace();

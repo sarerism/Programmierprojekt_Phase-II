@@ -1,3 +1,8 @@
 src/oracleJdk-25.jdk/
-bw-bicycle.fmi
 .DS_Store
+*.fmi
+*.sol
+*.que
+srtm/
+bin/
+phase3-submission.zip

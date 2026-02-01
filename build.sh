@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Compiles all Java source files
+# cooks all Java source files
 
 echo "Let me cook"
 
@@ -8,6 +8,7 @@ mkdir -p bin
 
 javac -d bin \
     Benchmark.java \
+    Phase3Benchmark.java \
     src/graph/Node.java \
     src/graph/Edge.java \
     src/graph/Graph.java \
@@ -17,6 +18,11 @@ javac -d bin \
     src/routing/NodeFinder.java \
     src/routing/DijkstraWithPath.java \
     src/routing/RouteService.java \
+    src/routing/Heuristic.java \
+    src/routing/EuclideanHeuristic.java \
+    src/routing/AStar.java \
+    src/routing/LandmarkProcessor.java \
+    src/routing/ALTHeuristic.java \
     src/server/WebServer.java
 
 if [ $? -eq 0 ]; then
